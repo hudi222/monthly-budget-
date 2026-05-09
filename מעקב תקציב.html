@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מעקב הזמנות חנות</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f4;
+    --bg-tertiary: #f0ede8;
+    --bg-info: #e6f1fb;
+    --bg-success: #eaf3de;
+    --bg-warning: #faeeda;
+    --bg-danger: #fcebeb;
+    --text-primary: #1a1a18;
+    --text-secondary: #5f5e5a;
+    --text-tertiary: #888780;
+    --text-info: #0c447c;
+    --text-success: #27500a;
+    --text-warning: #633806;
+    --text-danger: #791f1f;
+    --border-tertiary: rgba(0,0,0,0.1);
+    --border-secondary: rgba(0,0,0,0.18);
+    --border-primary: rgba(0,0,0,0.28);
+    --border-info: rgba(12,68,124,0.3);
+    --border-warning: rgba(99,56,6,0.25);
+    --border-danger: rgba(121,31,31,0.25);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #252523;
+      --bg-tertiary: #2c2c2a;
+      --bg-info: #042c53;
+      --bg-success: #173404;
+      --bg-warning: #412402;
+      --bg-danger: #501313;
+      --text-primary: #f0ede8;
+      --text-secondary: #b4b2a9;
+      --text-tertiary: #888780;
+      --text-info: #85b7eb;
+      --text-success: #97c459;
+      --text-warning: #fac775;
+      --text-danger: #f09595;
+      --border-tertiary: rgba(255,255,255,0.1);
+      --border-secondary: rgba(255,255,255,0.18);
+      --border-primary: rgba(255,255,255,0.28);
+    }
+  }
+
+  html, body { min-height: 100vh; font-family: var(--font); font-size: 14px; color: var(--text-primary); background: var(--bg-tertiary); }
+
+  #app { max-width: 960px; margin: 0 auto; background: var(--bg-primary); min-height: 100vh; }
+
+  /* top bar */
+  .top-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 18px 12px; border-bottom: 0.5px solid var(--border-tertiary); }
+  .app-title { font-weight: 500; font-size: 16px; color: var(--text-primary); }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .month-nav { display: flex; align-items: center; gap: 5px; }
+  .month-nav button { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; cursor: pointer; color: var(--text-primary); font-size: 13px; }
+  .month-nav button:hover { background: var(--bg-secondary); }
+  .month-label { font-size: 14px; font-weight: 500; min-width: 120px; text-align: center; }
+  .month-picker-wrap { display: flex; align-items: center; gap: 4px; }
+  .month-select, .year-select { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 7px; font-size: 13px; font-weight: 500; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); cursor: pointer; }
+  .month-select { min-width: 80px; }
+  .year-select { min-width: 68px; }
+  .today-btn { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; cursor: pointer; font-size: 12px; color: var(--text-secondary); font-family: var(--font); white-space: nowrap; }
+  .today-btn:hover { background: var(--bg-secondary); }
+  .edit-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-md); border: 0.5px solid var(--border-secondary); cursor: pointer; background: none; font-size: 13px; color: var(--text-secondary); font-family: var(--font); }
+  .edit-toggle:hover { background: var(--bg-secondary); }
+  .edit-toggle.on { background: var(--bg-warning); color: var(--text-warning); border-color: var(--border-warning); }
+  .branch-select { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; font-size: 13px; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); }
+  .branch-badge { font-size: 11px; padding: 2px 9px; border-radius: 99px; background: var(--bg-info); color: var(--text-info); }
+
+  /* edit hint */
+  .edit-hint { display: none; font-size: 12px; color: var(--text-warning); text-align: center; padding: 5px 0 6px; background: var(--bg-warning); }
+  .edit-mode .edit-hint { display: block; }
+  .edit-mode [data-editable] { outline: 1.5px dashed rgba(186,117,23,0.5); cursor: pointer; border-radius: 4px; }
+  .edit-mode [data-editable]:hover { outline: 1.5px dashed #BA7517; background: rgba(186,117,23,0.06); }
+
+  /* edit panel */
+  .edit-panel { margin: 14px 18px; background: var(--bg-secondary); border: 0.5px solid var(--border-secondary); border-radius: var(--radius-lg); padding: 16px; display: none; }
+  .edit-panel h3 { font-size: 14px; font-weight: 500; margin-bottom: 14px; }
+  .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media(max-width:600px) { .edit-grid { grid-template-columns: 1fr; } }
+  .edit-section-title { font-size: 11px; color: var(--text-tertiary); letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 9px; }
+  .edit-field { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+  .edit-field label { font-size: 13px; color: var(--text-secondary); min-width: 90px; }
+  .edit-field input, .edit-field select { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; font-size: 13px; color: var(--text-primary); background: var(--bg-primary); flex: 1; min-width: 120px; font-family: var(--font); }
+  .edit-field input[type=color] { width: 40px; height: 28px; padding: 2px; cursor: pointer; flex: none; }
+  .edit-field input[type=range] { flex: 1; min-width: 80px; }
+  .color-grid { display: flex; gap: 5px; flex-wrap: wrap; }
+  .color-swatch { width: 26px; height: 26px; border-radius: 6px; cursor: pointer; border: 2px solid transparent; transition: transform .1s; }
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.active { border-color: #3266ad; }
+  .scrollable-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+  .list-row { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 0.5px solid var(--border-tertiary); border-radius: var(--radius-md); background: var(--bg-primary); }
+  .list-row input { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 4px 7px; font-size: 13px; color: var(--text-primary); background: var(--bg-secondary); flex: 1; font-family: var(--font); }
+  .branch-tag { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--bg-info); color: var(--text-info); flex-shrink: 0; }
+  .add-inline-row { display: flex; gap: 7px; margin-top: 8px; }
+  .add-inline-row input { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 8px; font-size: 13px; flex: 1; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); }
+  .edit-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--border-tertiary); }
+
+  /* alerts */
+  .alerts-area { padding: 0 18px; }
+  .alert-box { border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .alert-warn { background: var(--bg-warning); color: var(--text-warning); border: 0.5px solid var(--border-warning); }
+  .alert-danger { background: var(--bg-danger); color: var(--text-danger); border: 0.5px solid var(--border-danger); }
+
+  /* metrics */
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 9px; padding: 14px 18px 10px; }
+  .metric-card { border-radius: var(--radius-md); padding: 11px 13px; background: var(--bg-secondary); }
+  .metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 3px; }
+  .metric-value { font-size: 20px; font-weight: 500; }
+  .metric-value.success { color: var(--text-success); }
+  .metric-value.danger { color: var(--text-danger); }
+
+  /* budget bar */
+  .budget-section { padding: 0 18px 12px; }
+  .budget-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .budget-label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .budget-input { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; font-size: 14px; width: 140px; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); }
+  .prog-wrap { flex: 1; min-width: 100px; background: var(--bg-secondary); border-radius: 99px; height: 8px; overflow: hidden; }
+  .prog-bar { height: 100%; border-radius: 99px; background: #3266ad; transition: width .3s; }
+  .prog-bar.warn { background: #BA7517; }
+  .prog-bar.over { background: #A32D2D; }
+
+  /* tabs */
+  .tab-bar { display: flex; gap: 2px; border-bottom: 0.5px solid var(--border-tertiary); padding: 0 18px; overflow-x: auto; }
+  .tab { background: none; border: none; padding: 8px 11px; font-size: 13px; cursor: pointer; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-family: var(--font); }
+  .tab.active { color: var(--text-primary); border-bottom-color: #3266ad; font-weight: 500; }
+  .tab-panel { display: none; padding: 14px 18px 0; }
+  .tab-panel.active { display: block; }
+
+  /* table */
+  .vtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .vtable th { text-align: right; padding: 7px 8px; color: var(--text-secondary); font-weight: 400; border-bottom: 0.5px solid var(--border-tertiary); white-space: nowrap; }
+  .vtable td { padding: 7px 8px; border-bottom: 0.5px solid var(--border-tertiary); color: var(--text-primary); vertical-align: middle; }
+  .vtable tr:last-child td { border-bottom: none; }
+  .vtable tr:hover td { background: var(--bg-secondary); }
+  .del-btn { background: none; border: none; cursor: pointer; color: var(--text-tertiary); padding: 2px 5px; border-radius: var(--radius-md); font-size: 16px; }
+  .del-btn:hover { color: var(--text-danger); background: var(--bg-danger); }
+
+  /* add form */
+  .add-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; margin-top: 12px; }
+  @media(max-width:600px) { .add-grid { grid-template-columns: 1fr 1fr; } }
+  .add-grid input, .add-grid select { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 6px 9px; font-size: 13px; color: var(--text-primary); background: var(--bg-primary); width: 100%; font-family: var(--font); }
+  .add-grid input[type=date] { direction: ltr; }
+  .add-full { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+  .add-btn { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 6px 14px; cursor: pointer; font-size: 13px; color: var(--text-primary); font-family: var(--font); }
+  .add-btn:hover { background: var(--bg-secondary); }
+  .add-btn.danger { color: var(--text-danger); }
+
+  /* estimates */
+  .est-input { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 4px 7px; font-size: 13px; width: 100px; color: var(--text-primary); background: var(--bg-primary); direction: ltr; text-align: left; font-family: var(--font); }
+  .mini-bar-wrap { height: 5px; background: var(--bg-secondary); border-radius: 99px; overflow: hidden; min-width: 50px; max-width: 90px; }
+  .mini-bar { height: 100%; border-radius: 99px; }
+
+  /* chips */
+  .chip { display: inline-block; border: 0.5px solid var(--border-tertiary); border-radius: 99px; font-size: 11px; padding: 2px 9px; margin: 2px; color: var(--text-secondary); background: var(--bg-secondary); }
+
+  /* chart */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* export bar */
+  .export-bar { display: flex; gap: 7px; justify-content: flex-end; padding: 14px 18px 18px; border-top: 0.5px solid var(--border-tertiary); margin-top: 14px; }
+  .exp-btn { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 6px 13px; cursor: pointer; font-size: 13px; color: var(--text-secondary); font-family: var(--font); }
+  .exp-btn:hover { background: var(--bg-secondary); }
+
+  /* inline editor popup */
+  #inlineEditor { display: none; position: fixed; z-index: 9999; background: var(--bg-primary); border: 0.5px solid var(--border-secondary); border-radius: var(--radius-lg); padding: 13px 15px; min-width: 230px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); }
+  #inlineEditor label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 6px; }
+  #inlineEditorInput { width: 100%; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 6px 9px; font-size: 14px; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); }
+  .ie-footer { display: flex; justify-content: flex-end; gap: 6px; margin-top: 9px; }
+  .ie-btn { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 4px 10px; cursor: pointer; font-size: 12px; color: var(--text-primary); font-family: var(--font); }
+  .ie-btn:hover { background: var(--bg-secondary); }
+
+  .section-title { font-size: 15px; font-weight: 500; color: var(--text-primary); margin-bottom: 10px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-left: 6px; vertical-align: middle; }
+
+  /* budget calc */
+  .calc-toggle-btn { background: none; border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 10px; cursor: pointer; font-size: 13px; color: var(--text-secondary); font-family: var(--font); white-space: nowrap; }
+  .calc-toggle-btn:hover { background: var(--bg-secondary); }
+  .calc-toggle-btn.open { background: var(--bg-info); color: var(--text-info); border-color: var(--border-info); }
+  .calc-panel { background: var(--bg-secondary); border: 0.5px solid var(--border-secondary); border-radius: var(--radius-lg); overflow: hidden; }
+  .calc-header { font-size: 14px; font-weight: 500; padding: 12px 16px; border-bottom: 0.5px solid var(--border-tertiary); color: var(--text-primary); }
+  .calc-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .calc-row-group { display: flex; flex-direction: column; gap: 8px; }
+  .calc-group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary); margin-bottom: 2px; }
+  .calc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .calc-row label { font-size: 13px; color: var(--text-secondary); min-width: 160px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .calc-row input[type=number] { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; font-size: 13px; color: var(--text-primary); background: var(--bg-primary); width: 140px; font-family: var(--font); }
+  .calc-row select { border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 5px 9px; font-size: 13px; color: var(--text-primary); background: var(--bg-primary); font-family: var(--font); }
+  .calc-row input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #3266ad; flex-shrink: 0; }
+  .calc-result-box { background: var(--bg-primary); border: 0.5px solid var(--border-secondary); border-radius: var(--radius-md); padding: 14px 16px; }
+  .calc-result-num { font-size: 28px; font-weight: 500; color: var(--text-primary); }
+  .calc-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 0.5px solid var(--border-tertiary); }
+  /* landing page */
+  #landing { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:2rem; background:var(--bg-tertiary); }
+  .landing-card { background:var(--bg-primary); border-radius:var(--radius-lg); border:0.5px solid var(--border-tertiary); padding:2.5rem 2rem; width:100%; max-width:480px; }
+  .landing-logo { display:flex; align-items:center; gap:10px; margin-bottom:2rem; }
+  .landing-logo-icon { width:44px; height:44px; border-radius:var(--radius-md); background:var(--bg-info); display:flex; align-items:center; justify-content:center; }
+  .landing-title { font-size:20px; font-weight:500; color:var(--text-primary); }
+  .landing-subtitle { font-size:13px; color:var(--text-secondary); margin-top:2px; }
+  .landing-section-title { font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-tertiary); margin-bottom:10px; }
+  .branch-cards { display:flex; flex-direction:column; gap:8px; margin-bottom:1.5rem; }
+  .branch-card { display:flex; align-items:center; gap:12px; padding:12px 14px; border:0.5px solid var(--border-secondary); border-radius:var(--radius-md); cursor:pointer; background:var(--bg-primary); font-family:var(--font); text-align:right; width:100%; transition:border-color .15s, background .15s; }
+  .branch-card:hover { background:var(--bg-secondary); border-color:var(--border-primary); }
+  .branch-card.selected { border-color:#3266ad; background:var(--bg-info); }
+  .branch-card-icon { width:36px; height:36px; border-radius:var(--radius-md); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:16px; }
+  .branch-card-name { font-size:14px; font-weight:500; color:var(--text-primary); }
+  .branch-card-meta { font-size:12px; color:var(--text-secondary); margin-top:1px; }
+  .branch-card.selected .branch-card-name { color:var(--text-info); }
+  .branch-card.selected .branch-card-meta { color:var(--text-info); opacity:.75; }
+  .landing-new-row { display:flex; gap:8px; margin-bottom:1.5rem; }
+  .landing-new-row input { border:0.5px solid var(--border-secondary); border-radius:var(--radius-md); padding:7px 10px; font-size:13px; flex:1; color:var(--text-primary); background:var(--bg-primary); font-family:var(--font); }
+  .landing-enter-btn { width:100%; padding:12px; border:none; border-radius:var(--radius-md); background:#3266ad; color:#fff; font-size:15px; font-weight:500; cursor:pointer; font-family:var(--font); transition:opacity .15s; }
+  .landing-enter-btn:hover { opacity:.9; }
+  .landing-enter-btn:disabled { opacity:.4; cursor:default; }
+  .landing-divider { border:none; border-top:0.5px solid var(--border-tertiary); margin:1.5rem 0; }
+  .last-branch-hint { font-size:12px; color:var(--text-tertiary); text-align:center; margin-top:12px; }
+</style>
+</head>
+<body>
+
+<!-- LANDING PAGE -->
+<div id="landing">
+  <div class="landing-card">
+    <div class="landing-logo">
+      <div class="landing-logo-icon">
+        <i class="ti ti-shopping-cart" style="font-size:22px;color:#3266ad"></i>
+      </div>
+      <div>
+        <div class="landing-title" id="landingAppTitle">מעקב הזמנות חנות</div>
+        <div class="landing-subtitle" id="landingSubtitle">בחר סניף להמשך</div>
+      </div>
+    </div>
+
+    <div id="landingBranchSection">
+      <div class="landing-section-title">סניפים</div>
+      <div class="branch-cards" id="landingBranchCards"></div>
+      <hr class="landing-divider">
+    </div>
+
+    <div class="landing-section-title" id="landingNewTitle">סניף חדש</div>
+    <div class="landing-new-row">
+      <input type="text" id="landingNewBranch" placeholder="שם סניף חדש..." oninput="landingNewInput()">
+      <button class="add-btn" onclick="landingAddBranch()"><i class="ti ti-plus"></i> הוסף</button>
+    </div>
+
+    <button class="landing-enter-btn" id="landingEnterBtn" onclick="enterApp()" disabled>
+      <i class="ti ti-arrow-left" style="font-size:16px;vertical-align:-2px"></i> כניסה לסניף
+    </button>
+    <div class="last-branch-hint" id="lastBranchHint" style="display:none"></div>
+  </div>
+</div>
+
+<!-- MAIN APP (hidden until branch selected) -->
+<div id="app" style="display:none">
+
+  <div class="top-bar">
+    <div style="display:flex;align-items:center;gap:9px">
+      <i class="ti ti-shopping-cart" style="font-size:20px;color:var(--text-secondary)"></i>
+      <span class="app-title" id="appTitle" data-editable data-edit-key="appTitle">מעקב הזמנות חנות</span>
+      <span class="branch-badge" id="branchBadge" style="display:none"></span>
+    </div>
+    <div class="top-right">
+      <select class="branch-select" id="branchSelect" onchange="switchBranch()"></select>
+      <div class="month-nav">
+        <div class="month-picker-wrap">
+          <select class="month-select" id="monthSelect" onchange="onMonthSelect()" aria-label="בחר חודש"></select>
+          <select class="year-select" id="yearSelect" onchange="onMonthSelect()" aria-label="בחר שנה"></select>
+        </div>
+        <button class="today-btn" onclick="goToday()" title="חזור לחודש הנוכחי"><i class="ti ti-calendar-event" style="font-size:13px;vertical-align:-2px"></i> היום</button>
+      </div>
+      <button class="edit-toggle" id="editToggle" onclick="toggleEdit()">
+        <i class="ti ti-settings" style="font-size:15px"></i> עריכה
+      </button>
+      <button class="edit-toggle" onclick="backToLanding()" title="חזור לבחירת סניף" style="color:var(--text-secondary)">
+        <i class="ti ti-layout-grid" style="font-size:15px"></i> סניפים
+      </button>
+    </div>
+  </div>
+
+  <div class="edit-hint" id="editHint">
+    <i class="ti ti-cursor-text" style="font-size:13px"></i> מצב עריכה פעיל — לחץ על כל טקסט כדי לשנות אותו
+  </div>
+
+  <div class="edit-panel" id="editPanel">
+    <h3><i class="ti ti-adjustments" style="font-size:15px;vertical-align:-2px"></i> הגדרות עיצוב ומבנה</h3>
+    <div class="edit-grid">
+
+      <div>
+        <div class="edit-section-title">כותרת וצבעים</div>
+        <div class="edit-field">
+          <label>שם האפליקציה</label>
+          <input type="text" id="cfg-title" oninput="liveUpdateTitle()">
+        </div>
+        <div class="edit-field">
+          <label>צבע רקע</label>
+          <div class="color-grid" id="bgColorGrid"></div>
+          <input type="color" id="cfg-bgCustom" oninput="setBgColor(this.value)" title="צבע מותאם">
+        </div>
+        <div class="edit-field">
+          <label>צבע כרטיסים</label>
+          <div class="color-grid" id="cardColorGrid"></div>
+        </div>
+        <div class="edit-field">
+          <label>גודל טקסט</label>
+          <input type="range" id="cfg-fontSize" min="11" max="18" step="1" oninput="liveUpdateFont()">
+          <span id="cfg-fontSizeVal" style="font-size:12px;color:var(--text-secondary);min-width:28px"></span>
+        </div>
+      </div>
+
+      <div>
+        <div class="edit-section-title">סניפים</div>
+        <div class="scrollable-list" id="branchList"></div>
+        <div class="add-inline-row">
+          <input type="text" id="newBranchName" placeholder="שם סניף חדש">
+          <button class="add-btn" onclick="addBranch()"><i class="ti ti-plus"></i> הוסף</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:16px">
+      <div class="edit-section-title">ספקים</div>
+      <div class="scrollable-list" id="vendorEditList"></div>
+      <div class="add-inline-row">
+        <input type="text" id="newVendorName" placeholder="שם ספק חדש">
+        <button class="add-btn" onclick="addVendor()"><i class="ti ti-plus"></i> הוסף ספק</button>
+      </div>
+    </div>
+
+    <div class="edit-footer">
+      <button class="add-btn danger" onclick="resetConfig()"><i class="ti ti-refresh"></i> איפוס עיצוב</button>
+      <button class="add-btn" onclick="persistConfig()"><i class="ti ti-device-floppy"></i> שמור הגדרות</button>
+    </div>
+  </div>
+
+  <div class="alerts-area" id="alertsArea"></div>
+
+  <div class="metrics-grid">
+    <div class="metric-card" id="mc-budget">
+      <div class="metric-label" data-editable data-edit-key="lbl-budget">תקציב חודשי</div>
+      <div class="metric-value" id="m-budget">—</div>
+    </div>
+    <div class="metric-card" id="mc-ordered">
+      <div class="metric-label" data-editable data-edit-key="lbl-ordered">סה"כ הוזמן</div>
+      <div class="metric-value" id="m-ordered">₪0</div>
+    </div>
+    <div class="metric-card" id="mc-remaining">
+      <div class="metric-label" data-editable data-edit-key="lbl-remaining">יתרת תקציב</div>
+      <div class="metric-value" id="m-remaining">—</div>
+    </div>
+    <div class="metric-card" id="mc-count">
+      <div class="metric-label" data-editable data-edit-key="lbl-count">הזמנות</div>
+      <div class="metric-value" id="m-count">0</div>
+    </div>
+    <div class="metric-card" id="mc-vendors">
+      <div class="metric-label" data-editable data-edit-key="lbl-vendors">ספקים פעילים</div>
+      <div class="metric-value" id="m-vendors">0</div>
+    </div>
+  </div>
+
+  <div class="budget-section">
+    <div class="budget-row">
+      <span class="budget-label" data-editable data-edit-key="lbl-budgetInput">
+        <i class="ti ti-wallet" style="font-size:15px;vertical-align:-2px"></i> תקציב חודש:
+      </span>
+      <input class="budget-input" id="budgetInput" type="number" placeholder="הזן תקציב ₪" min="0" oninput="saveBudget()">
+      <button class="calc-toggle-btn" onclick="toggleCalc()" id="calcToggleBtn" title="מחשבון תקציב">
+        <i class="ti ti-calculator" style="font-size:14px;vertical-align:-2px"></i> חשב
+      </button>
+      <div class="prog-wrap"><div class="prog-bar" id="progressBar" style="width:0%"></div></div>
+      <span id="progressPct" style="font-size:13px;color:var(--text-secondary);white-space:nowrap;min-width:34px">0%</span>
+    </div>
+  </div>
+
+  <div id="budgetCalcPanel" style="display:none;padding:0 18px 14px">
+    <div class="calc-panel">
+      <div class="calc-header">
+        <i class="ti ti-calculator" style="font-size:15px;vertical-align:-2px"></i>
+        מחשבון תקציב חודשי
+      </div>
+      <div class="calc-body">
+
+        <div class="calc-row-group">
+          <div class="calc-group-title">בסיס חישוב</div>
+          <div class="calc-row">
+            <label>תקציב בסיס</label>
+            <input type="number" id="calc-base" placeholder="₪ — הזן ידנית" min="0" oninput="recalc()">
+          </div>
+          <div class="calc-row">
+            <label>
+              <input type="checkbox" id="calc-use-avg" onchange="recalc()">
+              השתמש בממוצע
+            </label>
+            <select id="calc-avg-months" onchange="recalc()" style="width:auto;min-width:110px">
+              <option value="3">3 חודשים אחרונים</option>
+              <option value="6" selected>6 חודשים אחרונים</option>
+              <option value="12">12 חודשים אחרונים</option>
+            </select>
+          </div>
+          <div id="calc-avg-display" style="font-size:12px;color:var(--text-secondary);padding:4px 0 0 0;display:none"></div>
+        </div>
+
+        <div class="calc-row-group">
+          <div class="calc-group-title">התאמות</div>
+          <div class="calc-row">
+            <label>
+              <input type="checkbox" id="calc-carry-overage" onchange="recalc()">
+              הפחת חריגת חודש קודם
+            </label>
+            <span id="calc-overage-display" style="font-size:12px;color:var(--text-secondary)"></span>
+          </div>
+          <div class="calc-row">
+            <label>
+              <input type="checkbox" id="calc-carry-surplus" onchange="recalc()">
+              הוסף יתרת חודש קודם
+            </label>
+            <span id="calc-surplus-display" style="font-size:12px;color:var(--text-secondary)"></span>
+          </div>
+          <div class="calc-row">
+            <label>התאמה ידנית %</label>
+            <div style="display:flex;align-items:center;gap:6px;flex:1">
+              <input type="range" id="calc-adjust-pct" min="-30" max="30" value="0" step="1" oninput="recalc()" style="flex:1">
+              <span id="calc-adjust-val" style="font-size:12px;font-weight:500;min-width:36px;color:var(--text-primary)">0%</span>
+            </div>
+          </div>
+          <div class="calc-row">
+            <label>תוספת / הפחתה קבועה</label>
+            <input type="number" id="calc-fixed-adj" placeholder="₪ (שלילי להפחתה)" oninput="recalc()">
+          </div>
+        </div>
+
+        <div class="calc-result-box" id="calcResultBox">
+          <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px">תקציב מוצע</div>
+          <div class="calc-result-num" id="calcResultNum">—</div>
+          <div id="calcBreakdown" style="font-size:12px;color:var(--text-secondary);margin-top:6px;line-height:1.8"></div>
+        </div>
+
+      </div>
+      <div class="calc-footer">
+        <button class="add-btn" onclick="toggleCalc()">סגור</button>
+        <button class="add-btn" id="applyCalcBtn" onclick="applyCalc()" style="font-weight:500" disabled>
+          <i class="ti ti-check"></i> החל על חודש זה
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('orders',this)" data-editable data-edit-key="tab-orders">
+      <i class="ti ti-list" style="font-size:13px;vertical-align:-2px"></i> הזמנות
+    </button>
+    <button class="tab" onclick="switchTab('estimates',this)" data-editable data-edit-key="tab-estimates">
+      <i class="ti ti-target" style="font-size:13px;vertical-align:-2px"></i> יעדי ספקים
+    </button>
+    <button class="tab" onclick="switchTab('trend',this)" data-editable data-edit-key="tab-trend">
+      <i class="ti ti-chart-line" style="font-size:13px;vertical-align:-2px"></i> טרנד
+    </button>
+    <button class="tab" onclick="switchTab('compare',this)" data-editable data-edit-key="tab-compare">
+      <i class="ti ti-chart-bar" style="font-size:13px;vertical-align:-2px"></i> השוואה
+    </button>
+    <button class="tab" onclick="switchTab('missing',this)" data-editable data-edit-key="tab-missing">
+      <i class="ti ti-alert-circle" style="font-size:13px;vertical-align:-2px"></i> חסרים
+    </button>
+  </div>
+
+  <!-- ORDERS TAB -->
+  <div class="tab-panel active" id="tab-orders">
+    <table class="vtable">
+      <thead>
+        <tr>
+          <th>ספק</th><th>סכום ₪</th><th>תאריך הזמנה</th><th>אספקה</th><th>חשבונית</th><th>הערה</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="ordersBody"></tbody>
+    </table>
+    <div class="add-grid">
+      <select id="vendorSelect"><option value="">בחר ספק...</option></select>
+      <input type="number" id="newAmount" placeholder="סכום ₪" min="0">
+      <input type="date" id="newOrderDate">
+      <input type="date" id="newDelivery" placeholder="תאריך אספקה">
+      <input type="text" id="newInvoice" placeholder="מספר חשבונית">
+      <input type="text" id="newNote" placeholder="הערה">
+      <div class="add-full">
+        <button class="add-btn" onclick="addOrder()"><i class="ti ti-plus"></i> הוסף הזמנה</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESTIMATES TAB -->
+  <div class="tab-panel" id="tab-estimates">
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">יעד חודשי לכל ספק — נשמר קבוע.</p>
+    <table class="vtable">
+      <thead>
+        <tr><th>ספק</th><th>יעד ₪</th><th>הוזמן בפועל</th><th>ביצוע</th></tr>
+      </thead>
+      <tbody id="estBody"></tbody>
+    </table>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px">
+      <button class="add-btn" onclick="saveEstimates()"><i class="ti ti-device-floppy"></i> שמור יעדים</button>
+    </div>
+  </div>
+
+  <!-- TREND TAB -->
+  <div class="tab-panel" id="tab-trend">
+    <div class="section-title" data-editable data-edit-key="title-trend">טרנד חודשי</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;font-size:12px;color:var(--text-secondary)">
+      <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#3266ad"></span>הזמנות בפועל</span>
+      <span style="display:flex;align-items:center;gap:4px"><span style="display:inline-block;width:18px;border-top:2px dashed #BA7517"></span>תקציב</span>
+    </div>
+    <div class="chart-wrap" style="height:220px"><canvas id="trendChart"></canvas></div>
+  </div>
+
+  <!-- COMPARE TAB -->
+  <div class="tab-panel" id="tab-compare">
+    <div class="section-title" data-editable data-edit-key="title-compare">השוואת ספקים לאורך 6 חודשים</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <select id="cmpV1" onchange="renderCompare()" style="border:0.5px solid var(--border-secondary);border-radius:var(--radius-md);padding:5px 8px;font-size:13px;color:var(--text-primary);background:var(--bg-primary);font-family:var(--font)"></select>
+      <select id="cmpV2" onchange="renderCompare()" style="border:0.5px solid var(--border-secondary);border-radius:var(--radius-md);padding:5px 8px;font-size:13px;color:var(--text-primary);background:var(--bg-primary);font-family:var(--font)"></select>
+      <select id="cmpV3" onchange="renderCompare()" style="border:0.5px solid var(--border-secondary);border-radius:var(--radius-md);padding:5px 8px;font-size:13px;color:var(--text-primary);background:var(--bg-primary);font-family:var(--font)"></select>
+    </div>
+    <div id="cmpLegend" style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:8px;font-size:12px;color:var(--text-secondary)"></div>
+    <div class="chart-wrap" style="height:240px"><canvas id="compareChart"></canvas></div>
+  </div>
+
+  <!-- MISSING TAB -->
+  <div class="tab-panel" id="tab-missing">
+    <div class="section-title" data-editable data-edit-key="title-missing">ספקים ללא הזמנה — <span id="missingMonthLbl"></span></div>
+    <div id="missingList" style="margin-bottom:16px;min-height:24px"></div>
+    <div class="section-title" style="font-size:14px">ספקים פעילים החודש</div>
+    <div id="activeList" style="margin-top:6px"></div>
+  </div>
+
+  <div class="export-bar">
+    <button class="exp-btn" onclick="exportCSV()"><i class="ti ti-file-export" style="font-size:14px;vertical-align:-2px"></i> ייצא CSV</button>
+    <button class="exp-btn" onclick="copyText()"><i class="ti ti-copy" style="font-size:14px;vertical-align:-2px"></i> העתק סיכום</button>
+  </div>
+
+</div>
+
+<!-- INLINE EDITOR POPUP -->
+<div id="inlineEditor">
+  <label id="inlineEditorLabel">עריכת טקסט</label>
+  <input type="text" id="inlineEditorInput">
+  <div class="ie-footer">
+    <button class="ie-btn" onclick="closeInlineEditor()">ביטול</button>
+    <button class="ie-btn" onclick="applyInlineEdit()">אישור</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_VENDORS = ["אמיתי","אר פור פט","ב.ר.מ/סנס","ביופט","בית ארז","שמעון ברבי","האחים נחום","הנריס","וט מגן","דודי סוכנויות","וטרינר","נ.ש.ר","סטימצקי","פט פארם","פטסלנד","צמח ישראפט","א.א.פטקאר/כאמון","כללי","רויאל קנין","אסם","גרוויטי","סלע ציפורי"];
+const COLORS = ["#3266ad","#1D9E75","#D85A30","#7F77DD","#BA7517","#D4537E","#378ADD","#639922","#E24B4A","#0F6E56","#534AB7","#5DCAA5","#993C1D","#185FA5","#3B6D11","#993556","#888780","#085041","#D4537E","#7F77DD","#BA7517","#1D9E75","#3266ad","#D85A30","#378ADD","#639922","#E24B4A","#0F6E56","#534AB7","#5DCAA5"];
+const MONTHS_HE = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+const BG_PRESETS = ["transparent","#fffdf7","#f0f4ff","#f0fff4","#fff8f0","#f5f0ff","#fafafa","#1a1a2e","#0f2027"];
+const CARD_PRESETS = ["rgba(0,0,0,0.04)","rgba(50,102,173,0.1)","rgba(29,158,117,0.08)","rgba(127,119,221,0.1)","rgba(186,117,23,0.09)","rgba(162,50,45,0.07)"];
+const LABEL_MAP = {'appTitle':'שם האפליקציה','lbl-budget':'תווית תקציב חודשי','lbl-ordered':'תווית סה"כ הוזמן','lbl-remaining':'תווית יתרת תקציב','lbl-count':'תווית הזמנות','lbl-vendors':'תווית ספקים פעילים','lbl-budgetInput':'תווית שדה תקציב','tab-orders':'שם טאב הזמנות','tab-estimates':'שם טאב יעדים','tab-trend':'שם טאב טרנד','tab-compare':'שם טאב השוואה','tab-missing':'שם טאב חסרים','title-trend':'כותרת טרנד','title-compare':'כותרת השוואה','title-missing':'כותרת חסרים'};
+
+let cy = new Date().getFullYear(), cm = new Date().getMonth();
+let trendChart = null, compareChart = null, editMode = false;
+let currentEditKey = null, currentEditTarget = null;
+
+
+// ─── Storage helpers ───────────────────────────────────────────────────────
+function lsGet(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch(e) { return def; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+
+function getCfg() {
+  return lsGet('shopCfg', {
+    title: 'מעקב הזמנות חנות', fontSize: 14, bgColor: 'transparent',
+    cardColor: 'rgba(0,0,0,0.04)', labels: {},
+    branches: ['חיפה גדולה','חיפה כרמל','חיפה נוש','אור עקיבא','קדימה'], currentBranch: null,
+    vendors: [...DEFAULT_VENDORS]
+  });
+}
+function getVendors() { return getCfg().vendors || [...DEFAULT_VENDORS]; }
+function currentBranch() { return getCfg().currentBranch || ''; }
+
+function mkey(y, m) { return `${currentBranch()}__${y}-${String(m+1).padStart(2,'0')}`; }
+function ckey() { return mkey(cy, cm); }
+function getAllOrders() { return lsGet('shopOrdersMain', {}); }
+function saveAllOrders(d) { lsSet('shopOrdersMain', d); }
+function getMonth() {
+  const a = getAllOrders(), k = ckey();
+  if (!a[k]) a[k] = { budget: 0, orders: [] };
+  return { all: a, key: k, month: a[k] };
+}
+function getEst() { return lsGet('shopEst', {}); }
+function saveEst(d) { lsSet('shopEst', d); }
+
+// ─── Branch / vendor management ───────────────────────────────────────────
+function switchBranch() {
+  const cfg = getCfg();
+  cfg.currentBranch = document.getElementById('branchSelect').value;
+  lsSet('shopCfg', cfg);
+  const badge = document.getElementById('branchBadge');
+  badge.textContent = cfg.currentBranch;
+  badge.style.display = cfg.currentBranch ? 'inline' : 'none';
+  renderAll();
+}
+
+function addBranch() {
+  const inp = document.getElementById('newBranchName');
+  const name = inp.value.trim(); if (!name) return;
+  const cfg = getCfg();
+  if (!cfg.branches.includes(name)) cfg.branches.push(name);
+  lsSet('shopCfg', cfg); inp.value = '';
+  populateBranchSelect(); renderBranchList();
+}
+
+function removeBranch(idx) {
+  const cfg = getCfg();
+  if (!confirm(`למחוק את הסניף "${cfg.branches[idx]}"?`)) return;
+  if (cfg.currentBranch === cfg.branches[idx]) cfg.currentBranch = cfg.branches.find((b,i) => i !== idx) || null;
+  cfg.branches.splice(idx, 1); lsSet('shopCfg', cfg);
+  populateBranchSelect(); renderBranchList(); renderAll();
+}
+
+function addVendor() {
+  const inp = document.getElementById('newVendorName');
+  const name = inp.value.trim(); if (!name) return;
+  const cfg = getCfg();
+  if (!cfg.vendors.includes(name)) cfg.vendors.push(name);
+  lsSet('shopCfg', cfg); inp.value = '';
+  populateVendorSelects(); renderVendorEditList();
+}
+
+function renameVendor(idx, newName) {
+  if (!newName.trim()) return;
+  const cfg = getCfg(); cfg.vendors[idx] = newName.trim(); lsSet('shopCfg', cfg);
+  populateVendorSelects();
+}
+
+function removeVendor(idx) {
+  const cfg = getCfg();
+  if (!confirm(`למחוק את הספק "${cfg.vendors[idx]}"?`)) return;
+  cfg.vendors.splice(idx, 1); lsSet('shopCfg', cfg);
+  populateVendorSelects(); renderVendorEditList();
+}
+
+// ─── Config & styling ─────────────────────────────────────────────────────
+function liveUpdateTitle() {
+  document.getElementById('appTitle').textContent = document.getElementById('cfg-title').value || 'מעקב הזמנות חנות';
+}
+function liveUpdateFont() {
+  const fs = parseInt(document.getElementById('cfg-fontSize').value) || 14;
+  document.getElementById('cfg-fontSizeVal').textContent = fs + 'px';
+  document.getElementById('app').style.fontSize = fs + 'px';
+}
+function setBgColor(c) {
+  const cfg = getCfg(); cfg.bgColor = c; lsSet('shopCfg', cfg);
+  document.body.style.background = c === 'transparent' ? '' : c;
+  document.getElementById('app').style.background = c === 'transparent' ? '' : c;
+  renderBgSwatches();
+}
+function setCardColor(c) {
+  const cfg = getCfg(); cfg.cardColor = c; lsSet('shopCfg', cfg);
+  document.querySelectorAll('.metric-card').forEach(el => el.style.background = c);
+  renderCardSwatches();
+}
+function persistConfig() {
+  const cfg = getCfg();
+  cfg.title = document.getElementById('cfg-title').value || cfg.title;
+  cfg.fontSize = parseInt(document.getElementById('cfg-fontSize').value) || 14;
+  lsSet('shopCfg', cfg);
+  const btn = event.target; const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="ti ti-check"></i> נשמר!';
+  setTimeout(() => btn.innerHTML = orig, 1300);
+}
+function resetConfig() {
+  if (!confirm('לאפס עיצוב לברירת מחדל?')) return;
+  localStorage.removeItem('shopCfg'); location.reload();
+}
+function applyStoredConfig() {
+  const cfg = getCfg();
+  document.getElementById('app').style.fontSize = (cfg.fontSize || 14) + 'px';
+  const bg = cfg.bgColor || 'transparent';
+  if (bg !== 'transparent') { document.body.style.background = bg; document.getElementById('app').style.background = bg; }
+  document.querySelectorAll('.metric-card').forEach(c => c.style.background = cfg.cardColor || 'rgba(0,0,0,0.04)');
+  Object.entries(cfg.labels || {}).forEach(([k, v]) => {
+    const el = document.querySelector(`[data-edit-key="${k}"]`);
+    if (!el) return;
+    const first = el.childNodes[0];
+    if (first && first.nodeType === 3) first.textContent = v;
+    else if (!el.querySelector('i')) el.textContent = v;
+  });
+  document.getElementById('appTitle').textContent = cfg.labels && cfg.labels['appTitle'] ? cfg.labels['appTitle'] : (cfg.title || 'מעקב הזמנות חנות');
+}
+
+function renderEditPanel() {
+  const cfg = getCfg();
+  document.getElementById('cfg-title').value = cfg.title || 'מעקב הזמנות חנות';
+  const fs = cfg.fontSize || 14;
+  document.getElementById('cfg-fontSize').value = fs;
+  document.getElementById('cfg-fontSizeVal').textContent = fs + 'px';
+  renderBgSwatches(); renderCardSwatches(); renderVendorEditList(); renderBranchList();
+}
+
+function renderBgSwatches() {
+  const cfg = getCfg();
+  document.getElementById('bgColorGrid').innerHTML = BG_PRESETS.map(c => {
+    const disp = c === 'transparent' ? '#e8e5e0' : c;
+    const active = cfg.bgColor === c ? 'active' : '';
+    return `<div class="color-swatch ${active}" style="background:${disp};border:0.5px solid rgba(0,0,0,0.1)" onclick="setBgColor('${c}')" title="${c === 'transparent' ? 'ברירת מחדל' : c}"></div>`;
+  }).join('');
+}
+
+function renderCardSwatches() {
+  const cfg = getCfg();
+  document.getElementById('cardColorGrid').innerHTML = CARD_PRESETS.map(c => {
+    const active = cfg.cardColor === c ? 'active' : '';
+    return `<div class="color-swatch ${active}" style="background:${c};border:0.5px solid rgba(0,0,0,0.1)" onclick="setCardColor('${c}')"></div>`;
+  }).join('');
+}
+
+function renderVendorEditList() {
+  const vendors = getVendors();
+  document.getElementById('vendorEditList').innerHTML = vendors.map((v, i) => `
+    <div class="list-row">
+      <span class="dot" style="background:${COLORS[i % COLORS.length]};flex-shrink:0"></span>
+      <input type="text" value="${v}" onchange="renameVendor(${i}, this.value)">
+      <button class="del-btn" onclick="removeVendor(${i})" aria-label="מחק ספק"><i class="ti ti-trash" style="font-size:14px"></i></button>
+    </div>`).join('');
+}
+
+function renderBranchList() {
+  const cfg = getCfg();
+  document.getElementById('branchList').innerHTML = (cfg.branches || []).map((b, i) => `
+    <div class="list-row">
+      <span class="branch-tag">סניף ${i+1}</span>
+      <span style="flex:1;font-size:13px">${b}</span>
+      <button class="del-btn" onclick="removeBranch(${i})" aria-label="מחק סניף"><i class="ti ti-trash" style="font-size:14px"></i></button>
+    </div>`).join('') || '<div style="font-size:13px;color:var(--text-tertiary);padding:6px 0">אין סניפים עדיין</div>';
+}
+
+// ─── Populate selects ─────────────────────────────────────────────────────
+function populateBranchSelect() {
+  const cfg = getCfg();
+  const sel = document.getElementById('branchSelect');
+  sel.innerHTML = '';
+  (cfg.branches || []).forEach(b => {
+    const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o);
+  });
+  sel.value = cfg.currentBranch || '';
+  sel.style.display = (cfg.branches || []).length <= 1 ? 'none' : '';
+  const badge = document.getElementById('branchBadge');
+  badge.textContent = sel.value;
+  badge.style.display = sel.value ? 'inline' : 'none';
+}
+
+function populateVendorSelects() {
+  const vendors = getVendors();
+  ['vendorSelect', 'cmpV1', 'cmpV2', 'cmpV3'].forEach(id => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = id === 'vendorSelect' ? '<option value="">בחר ספק...</option>' : '<option value="">— ספק —</option>';
+    vendors.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+    if (prev) sel.value = prev;
+  });
+  if (!document.getElementById('cmpV1').value && vendors[0]) document.getElementById('cmpV1').value = vendors[0];
+  if (!document.getElementById('cmpV2').value && vendors[1]) document.getElementById('cmpV2').value = vendors[1];
+  if (!document.getElementById('cmpV3').value && vendors[2]) document.getElementById('cmpV3').value = vendors[2];
+}
+
+// ─── Orders ───────────────────────────────────────────────────────────────
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+function saveBudget() {
+  const { all, key } = getMonth();
+  all[key].budget = parseFloat(document.getElementById('budgetInput').value) || 0;
+  saveAllOrders(all); updateMetrics(); renderAlerts();
+}
+
+function addOrder() {
+  const vendor = document.getElementById('vendorSelect').value;
+  const amount = parseFloat(document.getElementById('newAmount').value);
+  if (!vendor || !amount || amount <= 0) return;
+  const { all, key } = getMonth();
+  all[key].orders.push({
+    vendor, amount,
+    date: document.getElementById('newOrderDate').value || new Date().toISOString().slice(0, 10),
+    delivery: document.getElementById('newDelivery').value || '',
+    invoice: document.getElementById('newInvoice').value || '',
+    note: document.getElementById('newNote').value || '',
+    id: Date.now()
+  });
+  saveAllOrders(all);
+  ['newAmount','newDelivery','newInvoice','newNote'].forEach(id => document.getElementById(id).value = '');
+  renderOrders(); updateMetrics(); renderAlerts();
+  if (document.getElementById('tab-estimates').classList.contains('active')) renderEstimates();
+}
+
+function deleteOrder(id) {
+  const { all, key } = getMonth();
+  all[key].orders = all[key].orders.filter(o => o.id !== id);
+  saveAllOrders(all); renderAll();
+}
+
+function renderOrders() {
+  const { month } = getMonth();
+  const vendors = getVendors();
+  const orders = (month.orders || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const body = document.getElementById('ordersBody');
+  if (!orders.length) {
+    body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-tertiary);padding:22px">אין הזמנות לחודש זה</td></tr>';
+    return;
+  }
+  body.innerHTML = orders.map(o => {
+    const vi = vendors.indexOf(o.vendor);
+    const clr = COLORS[vi >= 0 ? vi % COLORS.length : 0];
+    return `<tr>
+      <td><span class="dot" style="background:${clr}"></span>${o.vendor}</td>
+      <td style="font-weight:500">₪${o.amount.toLocaleString('he-IL', {maximumFractionDigits:0})}</td>
+      <td style="color:var(--text-secondary)">${fmtDate(o.date)}</td>
+      <td style="color:var(--text-secondary)">${o.delivery ? fmtDate(o.delivery) : '—'}</td>
+      <td style="color:var(--text-secondary)">${o.invoice || '—'}</td>
+      <td style="color:var(--text-secondary);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${o.note || ''}">${o.note || '—'}</td>
+      <td><button class="del-btn" onclick="deleteOrder(${o.id})" aria-label="מחק הזמנה"><i class="ti ti-trash" style="font-size:14px"></i></button></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderEstimates() {
+  const est = getEst();
+  const { month } = getMonth();
+  const actuals = {};
+  (month.orders || []).forEach(o => { actuals[o.vendor] = (actuals[o.vendor] || 0) + o.amount; });
+  document.getElementById('estBody').innerHTML = getVendors().map((v, i) => {
+    const target = est[v] || 0;
+    const actual = actuals[v] || 0;
+    const pct = target > 0 ? Math.min(Math.round(actual / target * 100), 100) : 0;
+    const clr = COLORS[i % COLORS.length];
+    let barClr = clr, statusText = '';
+    if (target > 0) {
+      if (pct >= 100) { barClr = '#A32D2D'; statusText = `<span style="font-size:11px;color:var(--text-danger)">חרגת</span>`; }
+      else if (pct >= 80) { barClr = '#BA7517'; statusText = `<span style="font-size:11px;color:var(--text-warning)">${pct}%</span>`; }
+      else if (actual > 0) { statusText = `<span style="font-size:11px;color:var(--text-secondary)">${pct}%</span>`; }
+    }
+    return `<tr>
+      <td><span class="dot" style="background:${clr}"></span>${v}</td>
+      <td><input class="est-input" type="number" min="0" placeholder="—" value="${target || ''}" data-vendor="${v}"></td>
+      <td style="font-weight:${actual>0?500:400};color:${actual>0?'var(--text-primary)':'var(--text-tertiary)'}">
+        ${actual > 0 ? '₪' + actual.toLocaleString('he-IL', {maximumFractionDigits:0}) : '—'}
+      </td>
+      <td>${target > 0
+        ? `<div style="display:flex;align-items:center;gap:6px"><div class="mini-bar-wrap"><div class="mini-bar" style="width:${pct}%;background:${barClr}"></div></div>${statusText}</div>`
+        : '<span style="font-size:11px;color:var(--text-tertiary)">לא הוגדר</span>'
+      }</td>
+    </tr>`;
+  }).join('');
+}
+
+function saveEstimates() {
+  const inputs = document.querySelectorAll('#estBody .est-input');
+  const est = {};
+  inputs.forEach(inp => { const v = inp.getAttribute('data-vendor'); const val = parseFloat(inp.value); if (v && val > 0) est[v] = val; });
+  saveEst(est); renderEstimates();
+  const btn = event.target; const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="ti ti-check"></i> נשמר!'; setTimeout(() => btn.innerHTML = orig, 1300);
+}
+
+function updateMetrics() {
+  const { month } = getMonth();
+  const budget = month.budget || 0, orders = month.orders || [];
+  const total = orders.reduce((s, o) => s + o.amount, 0);
+  const remaining = budget - total;
+  const pct = budget > 0 ? Math.min(Math.round(total / budget * 100), 100) : 0;
+  const vendors = new Set(orders.map(o => o.vendor)).size;
+  document.getElementById('budgetInput').value = budget || '';
+  document.getElementById('m-budget').textContent = budget ? '₪' + budget.toLocaleString('he-IL', {maximumFractionDigits:0}) : 'לא הוגדר';
+  document.getElementById('m-ordered').textContent = '₪' + total.toLocaleString('he-IL', {maximumFractionDigits:0});
+  const re = document.getElementById('m-remaining');
+  if (!budget) { re.textContent = '—'; re.className = 'metric-value'; }
+  else if (remaining >= 0) { re.textContent = '₪' + remaining.toLocaleString('he-IL', {maximumFractionDigits:0}); re.className = 'metric-value success'; }
+  else { re.textContent = '-₪' + Math.abs(remaining).toLocaleString('he-IL', {maximumFractionDigits:0}); re.className = 'metric-value danger'; }
+  document.getElementById('m-count').textContent = orders.length;
+  document.getElementById('m-vendors').textContent = vendors;
+  const bar = document.getElementById('progressBar');
+  bar.style.width = pct + '%';
+  bar.className = 'prog-bar' + (pct >= 100 ? ' over' : pct >= 75 ? ' warn' : '');
+  document.getElementById('progressPct').textContent = pct + '%';
+}
+
+function renderAlerts() {
+  const { month } = getMonth();
+  const budget = month.budget || 0, orders = month.orders || [];
+  const total = orders.reduce((s, o) => s + o.amount, 0);
+  const pct = budget > 0 ? total / budget : 0;
+  let html = '';
+  if (budget > 0 && pct >= 0.8 && pct < 1)
+    html += `<div class="alert-box alert-warn"><i class="ti ti-alert-triangle" style="font-size:17px"></i> ניצלת ${Math.round(pct*100)}% מהתקציב — נותרו ₪${Math.round(budget-total).toLocaleString()}</div>`;
+  if (budget > 0 && pct >= 1)
+    html += `<div class="alert-box alert-danger"><i class="ti ti-alert-circle" style="font-size:17px"></i> חרגת מהתקציב ב-₪${Math.round(total-budget).toLocaleString()}</div>`;
+  document.getElementById('alertsArea').innerHTML = html;
+}
+
+function renderMissing() {
+  const { month } = getMonth();
+  const vendors = getVendors();
+  const ordered = new Set((month.orders || []).map(o => o.vendor));
+  const missing = vendors.filter(v => !ordered.has(v));
+  const active = vendors.filter(v => ordered.has(v));
+  document.getElementById('missingMonthLbl').textContent = MONTHS_HE[cm] + ' ' + cy;
+  document.getElementById('missingList').innerHTML = missing.length
+    ? missing.map(v => `<span class="chip"><i class="ti ti-building-store" style="font-size:11px;vertical-align:-1px"></i> ${v}</span>`).join('')
+    : '<span style="font-size:13px;color:var(--text-success)">כל הספקים הוזמנו החודש!</span>';
+  document.getElementById('activeList').innerHTML = active.map(v => {
+    const vi = vendors.indexOf(v); const clr = COLORS[vi >= 0 ? vi % COLORS.length : 0];
+    return `<span class="chip" style="border-color:${clr}"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${clr};margin-left:4px"></span>${v}</span>`;
+  }).join('');
+}
+
+function renderTrend() {
+  const all = getAllOrders(); const now = new Date();
+  const labels = [], totals = [], budgets = []; const br = currentBranch();
+  for (let i = 5; i >= 0; i--) {
+    let m = now.getMonth() - i, y = now.getFullYear(); while (m < 0) { m += 12; y--; }
+    const k = `${br}__${y}-${String(m+1).padStart(2,'0')}`;
+    labels.push(MONTHS_HE[m].slice(0,3) + "'" + String(y).slice(2));
+    const mo = (all[k] && all[k].orders) || [];
+    totals.push(Math.round(mo.reduce((s, o) => s + o.amount, 0)));
+    budgets.push((all[k] && all[k].budget) || 0);
+  }
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const tc = isDark ? '#aaa' : '#888', gc = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'הזמנות', data: totals, borderColor: '#3266ad', backgroundColor: 'rgba(50,102,173,0.08)', tension: 0.35, fill: true, pointRadius: 4, pointBackgroundColor: '#3266ad', borderDash: [] },
+      { label: 'תקציב', data: budgets, borderColor: '#BA7517', backgroundColor: 'transparent', tension: 0, pointRadius: 3, pointBackgroundColor: '#BA7517', borderDash: [5, 4] }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: {
+      x: { ticks: { color: tc, autoSkip: false, maxRotation: 0 }, grid: { color: gc } },
+      y: { ticks: { color: tc, callback: v => '₪' + v.toLocaleString() }, grid: { color: gc }, beginAtZero: true }
+    }}
+  });
+}
+
+function renderCompare() {
+  const all = getAllOrders(); const now = new Date();
+  const labels = [], months6 = []; const br = currentBranch();
+  for (let i = 5; i >= 0; i--) {
+    let m = now.getMonth() - i, y = now.getFullYear(); while (m < 0) { m += 12; y--; }
+    labels.push(MONTHS_HE[m].slice(0,3) + "'" + String(y).slice(2));
+    months6.push(`${br}__${y}-${String(m+1).padStart(2,'0')}`);
+  }
+  const vendors = getVendors();
+  const selected = ['cmpV1','cmpV2','cmpV3'].map(id => document.getElementById(id).value).filter(Boolean);
+  const datasets = selected.map(v => {
+    const vi = vendors.indexOf(v); const clr = COLORS[vi >= 0 ? vi % COLORS.length : 0];
+    return { label: v, data: months6.map(k => Math.round(((all[k] && all[k].orders) || []).filter(o => o.vendor === v).reduce((s, o) => s + o.amount, 0))), borderColor: clr, backgroundColor: 'transparent', tension: 0.3, pointRadius: 4, pointBackgroundColor: clr };
+  });
+  document.getElementById('cmpLegend').innerHTML = selected.map(v => {
+    const vi = vendors.indexOf(v); const clr = COLORS[vi >= 0 ? vi % COLORS.length : 0];
+    return `<span style="display:flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:2px;background:${clr}"></span>${v}</span>`;
+  }).join('');
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const tc = isDark ? '#aaa' : '#888', gc = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  if (compareChart) compareChart.destroy();
+  if (!datasets.length) return;
+  compareChart = new Chart(document.getElementById('compareChart'), {
+    type: 'line', data: { labels, datasets },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: {
+      x: { ticks: { color: tc, autoSkip: false, maxRotation: 0 }, grid: { color: gc } },
+      y: { ticks: { color: tc, callback: v => '₪' + v.toLocaleString() }, grid: { color: gc }, beginAtZero: true }
+    }}
+  });
+}
+
+// ─── Edit mode ────────────────────────────────────────────────────────────
+function toggleEdit() {
+  editMode = !editMode;
+  document.getElementById('app').classList.toggle('edit-mode', editMode);
+  const btn = document.getElementById('editToggle');
+  btn.classList.toggle('on', editMode);
+  btn.innerHTML = editMode
+    ? '<i class="ti ti-x" style="font-size:15px"></i> סגור עריכה'
+    : '<i class="ti ti-settings" style="font-size:15px"></i> עריכה';
+  document.getElementById('editPanel').style.display = editMode ? 'block' : 'none';
+  document.getElementById('editHint').style.display = editMode ? 'block' : 'none';
+  if (editMode) renderEditPanel();
+  else closeInlineEditor();
+}
+
+function openInlineEditor(el) {
+  if (!editMode) return;
+  currentEditTarget = el;
+  currentEditKey = el.getAttribute('data-edit-key');
+  const cfg = getCfg();
+  document.getElementById('inlineEditorLabel').textContent = LABEL_MAP[currentEditKey] || 'עריכת טקסט';
+  const cur = (cfg.labels && cfg.labels[currentEditKey])
+    ? cfg.labels[currentEditKey]
+    : (el.childNodes[0] && el.childNodes[0].nodeType === 3 ? el.childNodes[0].textContent.trim() : el.textContent.trim());
+  document.getElementById('inlineEditorInput').value = cur;
+  const editor = document.getElementById('inlineEditor');
+  const rect = el.getBoundingClientRect();
+  editor.style.display = 'block';
+  editor.style.top = (window.scrollY + rect.bottom + 6) + 'px';
+  const right = window.innerWidth - rect.right;
+  editor.style.right = Math.max(8, right) + 'px';
+  editor.style.left = 'auto';
+  document.getElementById('inlineEditorInput').focus();
+  document.getElementById('inlineEditorInput').select();
+}
+
+function applyInlineEdit() {
+  if (!currentEditKey || !currentEditTarget) return;
+  const val = document.getElementById('inlineEditorInput').value.trim();
+  if (!val) return;
+  const cfg = getCfg();
+  if (!cfg.labels) cfg.labels = {};
+  cfg.labels[currentEditKey] = val;
+  lsSet('shopCfg', cfg);
+  const el = currentEditTarget;
+  const first = el.childNodes[0];
+  if (first && first.nodeType === 3) first.textContent = val;
+  else if (!el.querySelector('i')) el.textContent = val;
+  closeInlineEditor();
+}
+
+function closeInlineEditor() {
+  document.getElementById('inlineEditor').style.display = 'none';
+  currentEditKey = null; currentEditTarget = null;
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-editable]');
+  if (el && editMode) { e.preventDefault(); e.stopPropagation(); openInlineEditor(el); }
+  else if (!e.target.closest('#inlineEditor') && !e.target.closest('[data-editable]')) closeInlineEditor();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('inlineEditor').style.display === 'block') applyInlineEdit();
+  if (e.key === 'Escape') closeInlineEditor();
+});
+
+// ─── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'trend') renderTrend();
+  if (id === 'compare') renderCompare();
+  if (id === 'missing') renderMissing();
+  if (id === 'estimates') renderEstimates();
+}
+
+// ─── Export ────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const { month } = getMonth(); const orders = month.orders || [];
+  const rows = [['ספק','סכום','תאריך הזמנה','תאריך אספקה','חשבונית','הערה'],
+    ...orders.map(o => [o.vendor, o.amount, fmtDate(o.date), o.delivery ? fmtDate(o.delivery) : '', o.invoice||'', o.note||''])];
+  const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `orders-${currentBranch()}-${MONTHS_HE[cm]}-${cy}.csv`;
+  a.click();
+}
+
+function copyText() {
+  const { month } = getMonth(); const orders = month.orders || [];
+  const total = orders.reduce((s, o) => s + o.amount, 0);
+  const budget = month.budget || 0;
+  const totals = {};
+  orders.forEach(o => { totals[o.vendor] = (totals[o.vendor] || 0) + o.amount; });
+  const lines = [`סיכום הזמנות — ${MONTHS_HE[cm]} ${cy} | סניף: ${currentBranch()}`,
+    `תקציב: ₪${budget.toLocaleString()}`, `סה"כ הוזמן: ₪${total.toLocaleString()}`,
+    `יתרה: ₪${(budget - total).toLocaleString()}`, '', 'פירוט לפי ספק:'];
+  Object.entries(totals).sort((a, b) => b[1] - a[1]).forEach(([v, a]) => lines.push(`  ${v}: ₪${a.toLocaleString()}`));
+  navigator.clipboard.writeText(lines.join('\n')).then(() => alert('הסיכום הועתק!'));
+}
+
+// ─── Budget calculator ─────────────────────────────────────────────────────
+function toggleCalc() {
+  const panel = document.getElementById('budgetCalcPanel');
+  const btn = document.getElementById('calcToggleBtn');
+  const open = panel.style.display === 'none';
+  panel.style.display = open ? 'block' : 'none';
+  btn.classList.toggle('open', open);
+  if (open) initCalc();
+}
+
+function getPrevMonthData() {
+  const all = getAllOrders();
+  let pm = cm - 1, py = cy;
+  if (pm < 0) { pm = 11; py--; }
+  const k = `${currentBranch()}__${py}-${String(pm+1).padStart(2,'0')}`;
+  const mo = all[k] || { budget: 0, orders: [] };
+  const spent = (mo.orders || []).reduce((s, o) => s + o.amount, 0);
+  const budget = mo.budget || 0;
+  return { spent, budget, overage: Math.max(0, spent - budget), surplus: Math.max(0, budget - spent), month: MONTHS_HE[pm] };
+}
+
+function getAvgSpend(months) {
+  const all = getAllOrders();
+  const now = new Date();
+  let total = 0, count = 0;
+  for (let i = 1; i <= months; i++) {
+    let m = now.getMonth() - i, y = now.getFullYear();
+    while (m < 0) { m += 12; y--; }
+    const k = `${currentBranch()}__${y}-${String(m+1).padStart(2,'0')}`;
+    const mo = all[k];
+    if (mo && mo.orders && mo.orders.length > 0) {
+      total += mo.orders.reduce((s, o) => s + o.amount, 0);
+      count++;
+    }
+  }
+  return count > 0 ? Math.round(total / count) : 0;
+}
+
+function initCalc() {
+  const prev = getPrevMonthData();
+  const ovEl = document.getElementById('calc-overage-display');
+  const surEl = document.getElementById('calc-surplus-display');
+  ovEl.textContent = prev.overage > 0
+    ? `חריגה של ₪${prev.overage.toLocaleString()} ב${prev.month}`
+    : `אין חריגה ב${prev.month}`;
+  ovEl.style.color = prev.overage > 0 ? 'var(--text-danger)' : 'var(--text-tertiary)';
+  surEl.textContent = prev.surplus > 0
+    ? `יתרה של ₪${prev.surplus.toLocaleString()} ב${prev.month}`
+    : `אין יתרה ב${prev.month}`;
+  surEl.style.color = prev.surplus > 0 ? 'var(--text-success)' : 'var(--text-tertiary)';
+  document.getElementById('calc-carry-overage').disabled = prev.overage <= 0;
+  document.getElementById('calc-carry-surplus').disabled = prev.surplus <= 0;
+  document.getElementById('calc-adjust-pct').value = 0;
+  document.getElementById('calc-adjust-val').textContent = '0%';
+  recalc();
+}
+
+function recalc() {
+  const useAvg = document.getElementById('calc-use-avg').checked;
+  const avgMonths = parseInt(document.getElementById('calc-avg-months').value);
+  const avgDisplay = document.getElementById('calc-avg-display');
+  const baseInput = document.getElementById('calc-base');
+  const prev = getPrevMonthData();
+  const pct = parseInt(document.getElementById('calc-adjust-pct').value) || 0;
+  document.getElementById('calc-adjust-val').textContent = (pct >= 0 ? '+' : '') + pct + '%';
+  const fixedAdj = parseFloat(document.getElementById('calc-fixed-adj').value) || 0;
+  const carryOverage = document.getElementById('calc-carry-overage').checked && prev.overage > 0;
+  const carrySurplus = document.getElementById('calc-carry-surplus').checked && prev.surplus > 0;
+
+  let base = 0;
+  if (useAvg) {
+    base = getAvgSpend(avgMonths);
+    baseInput.placeholder = `ממוצע ${avgMonths} חודשים: ₪${base.toLocaleString()}`;
+    baseInput.disabled = true;
+    avgDisplay.style.display = 'block';
+    avgDisplay.textContent = `ממוצע הוצאה ב-${avgMonths} חודשים אחרונים: ₪${base.toLocaleString()}`;
+  } else {
+    baseInput.disabled = false;
+    baseInput.placeholder = '₪ — הזן ידנית';
+    avgDisplay.style.display = 'none';
+    base = parseFloat(baseInput.value) || 0;
+  }
+
+  if (base <= 0 && !useAvg) {
+    document.getElementById('calcResultNum').textContent = '—';
+    document.getElementById('calcBreakdown').textContent = 'הזן תקציב בסיס כדי לחשב';
+    document.getElementById('applyCalcBtn').disabled = true;
+    return;
+  }
+
+  const lines = [];
+  lines.push(`בסיס: ₪${base.toLocaleString()}`);
+
+  let result = base;
+
+  if (carryOverage) {
+    result -= prev.overage;
+    lines.push(`חריגת ${prev.month}: −₪${prev.overage.toLocaleString()}`);
+  }
+  if (carrySurplus) {
+    result += prev.surplus;
+    lines.push(`יתרת ${prev.month}: +₪${prev.surplus.toLocaleString()}`);
+  }
+  if (pct !== 0) {
+    const adj = Math.round(result * pct / 100);
+    result += adj;
+    lines.push(`התאמה ${pct > 0 ? '+' : ''}${pct}%: ${adj >= 0 ? '+' : ''}₪${adj.toLocaleString()}`);
+  }
+  if (fixedAdj !== 0) {
+    result += fixedAdj;
+    lines.push(`תוספת קבועה: ${fixedAdj >= 0 ? '+' : ''}₪${fixedAdj.toLocaleString()}`);
+  }
+
+  result = Math.max(0, Math.round(result));
+  document.getElementById('calcResultNum').textContent = '₪' + result.toLocaleString();
+  document.getElementById('calcBreakdown').innerHTML = lines.join('<br>');
+  document.getElementById('applyCalcBtn').disabled = false;
+  document.getElementById('applyCalcBtn').setAttribute('data-result', result);
+}
+
+function applyCalc() {
+  const result = parseInt(document.getElementById('applyCalcBtn').getAttribute('data-result'));
+  if (!result || result <= 0) return;
+  const { all, key } = getMonth();
+  all[key].budget = result;
+  saveAllOrders(all);
+  document.getElementById('budgetInput').value = result;
+  updateMetrics(); renderAlerts();
+  toggleCalc();
+}
+
+// ─── Landing page ──────────────────────────────────────────────────────────
+const BRANCH_COLORS = ['#3266ad','#1D9E75','#D85A30','#7F77DD','#BA7517','#D4537E','#378ADD','#639922'];
+const BRANCH_ICONS  = ['ti-building-store','ti-building','ti-home','ti-map-pin','ti-star','ti-heart','ti-flag','ti-sun'];
+
+function renderLanding() {
+  const cfg = getCfg();
+  const branches = cfg.branches || [];
+  const all = getAllOrders();
+  document.getElementById('landingAppTitle').textContent = cfg.labels && cfg.labels['appTitle'] ? cfg.labels['appTitle'] : (cfg.title || 'מעקב הזמנות חנות');
+
+  const branchSection = document.getElementById('landingBranchSection');
+  const subtitle = document.getElementById('landingSubtitle');
+  const newTitle = document.getElementById('landingNewTitle');
+
+  if (!branches.length) {
+    branchSection.style.display = 'none';
+    subtitle.textContent = 'צור את הסניף הראשון שלך';
+    newTitle.textContent = 'צור סניף ראשון';
+    document.getElementById('landingEnterBtn').disabled = true;
+  } else {
+    branchSection.style.display = 'block';
+    subtitle.textContent = 'בחר סניף להמשך';
+    newTitle.textContent = 'הוסף סניף';
+  }
+
+  const container = document.getElementById('landingBranchCards');
+  const now = new Date();
+  const thisKey = (b) => `${b}__${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+
+  container.innerHTML = branches.map((b, i) => {
+    const mo = all[thisKey(b)] || { budget: 0, orders: [] };
+    const spent = (mo.orders || []).reduce((s, o) => s + o.amount, 0);
+    const budget = mo.budget || 0;
+    const clr = BRANCH_COLORS[i % BRANCH_COLORS.length];
+    const icon = BRANCH_ICONS[i % BRANCH_ICONS.length];
+    const isSelected = (selectedLandingBranch === b);
+    let meta = 'אין נתונים לחודש זה';
+    if (budget > 0) {
+      const pct = Math.round(spent / budget * 100);
+      meta = `₪${spent.toLocaleString()} מתוך ₪${budget.toLocaleString()} (${pct}%)`;
+    } else if (spent > 0) {
+      meta = `₪${spent.toLocaleString()} הוזמן החודש`;
+    }
+    return `<button class="branch-card${isSelected ? ' selected' : ''}" onclick="selectLandingBranch('${b.replace(/'/g,"\\'")}')">
+      <div class="branch-card-icon" style="background:${clr}22">
+        <i class="ti ${icon}" style="font-size:18px;color:${clr}"></i>
+      </div>
+      <div style="flex:1">
+        <div class="branch-card-name">${b}</div>
+        <div class="branch-card-meta">${meta}</div>
+      </div>
+      ${isSelected ? `<i class="ti ti-check" style="font-size:16px;color:#3266ad"></i>` : ''}
+    </button>`;
+  }).join('');
+}
+
+let selectedLandingBranch = null;
+
+function selectLandingBranch(name) {
+  selectedLandingBranch = name;
+  document.getElementById('landingEnterBtn').disabled = false;
+  document.getElementById('landingEnterBtn').textContent = '';
+  document.getElementById('landingEnterBtn').innerHTML = `<i class="ti ti-arrow-left" style="font-size:16px;vertical-align:-2px"></i> כניסה — ${name}`;
+  renderLanding();
+}
+
+function landingNewInput() {
+  // nothing — just triggers oninput for UX
+}
+
+function landingAddBranch() {
+  const inp = document.getElementById('landingNewBranch');
+  const name = inp.value.trim(); if (!name) return;
+  const cfg = getCfg();
+  if (!cfg.branches.includes(name)) { cfg.branches.push(name); lsSet('shopCfg', cfg); }
+  inp.value = '';
+  selectLandingBranch(name);
+  renderLanding();
+}
+
+function enterApp() {
+  if (!selectedLandingBranch) return;
+  const cfg = getCfg();
+  cfg.currentBranch = selectedLandingBranch;
+  lsSet('shopCfg', cfg);
+  lsSet('lastBranch', selectedLandingBranch);
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('newOrderDate').value = new Date().toISOString().slice(0, 10);
+  populateMonthPicker();
+  renderAll();
+}
+
+function backToLanding() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('landing').style.display = 'flex';
+  selectedLandingBranch = getCfg().currentBranch || null;
+  renderLanding();
+}
+
+// ─── Month picker ──────────────────────────────────────────────────────────
+function populateMonthPicker() {
+  const mSel = document.getElementById('monthSelect');
+  const ySel = document.getElementById('yearSelect');
+  if (!mSel.options.length) {
+    MONTHS_HE.forEach((m, i) => {
+      const o = document.createElement('option'); o.value = i; o.textContent = m; mSel.appendChild(o);
+    });
+  }
+  const now = new Date();
+  const startYear = now.getFullYear() - 4;
+  const endYear = now.getFullYear() + 1;
+  const prevYear = ySel.value ? parseInt(ySel.value) : cy;
+  ySel.innerHTML = '';
+  for (let y = endYear; y >= startYear; y--) {
+    const o = document.createElement('option'); o.value = y; o.textContent = y; ySel.appendChild(o);
+  }
+  mSel.value = cm;
+  ySel.value = cy;
+}
+
+function updateMonthPicker() {
+  const mSel = document.getElementById('monthSelect');
+  const ySel = document.getElementById('yearSelect');
+  if (mSel) mSel.value = cm;
+  if (ySel) ySel.value = cy;
+}
+
+function onMonthSelect() {
+  cm = parseInt(document.getElementById('monthSelect').value);
+  cy = parseInt(document.getElementById('yearSelect').value);
+  renderAll();
+}
+
+function goToday() {
+  const now = new Date(); cy = now.getFullYear(); cm = now.getMonth(); renderAll();
+}
+
+// ─── Main render ───────────────────────────────────────────────────────────
+function renderAll() {
+  updateMonthPicker();
+  applyStoredConfig();
+  updateMetrics(); renderAlerts(); renderOrders();
+  populateBranchSelect(); populateVendorSelects();
+  const active = document.querySelector('.tab.active');
+  if (active) {
+    const id = active.getAttribute('onclick').match(/'(\w+)'/)[1];
+    if (id === 'trend') renderTrend();
+    if (id === 'compare') renderCompare();
+    if (id === 'missing') renderMissing();
+    if (id === 'estimates') renderEstimates();
+  }
+}
+
+// ─── Init ──────────────────────────────────────────────────────────────────
+const cfg0 = getCfg();
+selectedLandingBranch = cfg0.currentBranch || (cfg0.branches && cfg0.branches[0]) || null;
+renderLanding();
+// if exactly one branch exists, auto-enter
+if ((cfg0.branches || []).length === 1) {
+  enterApp();
+}
+</script>
+</body>
+</html>
